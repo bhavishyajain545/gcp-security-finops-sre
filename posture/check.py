@@ -30,7 +30,7 @@ def main() -> int:
 
     print("== preventive policies (effective)")
     for c in POLICIES:
-        r = s.post(f"https://orgpolicy.googleapis.com/v2/projects/{a.project}/policies/{c}:getEffectivePolicy", headers=hdr, json={})
+        r = s.get(f"https://orgpolicy.googleapis.com/v2/projects/{a.project}/policies/{c}:getEffectivePolicy", headers=hdr)
         enforced = r.ok and any(rule.get("enforce") for rule in r.json().get("spec", {}).get("rules", []))
         print(f"  {c:<42} {'ENFORCED' if enforced else 'NOT ENFORCED' if r.ok else f'UNKNOWN (HTTP {r.status_code})'}")
         if not enforced:
@@ -39,7 +39,7 @@ def main() -> int:
     print("== asset feeds")
     r = s.get(f"https://cloudasset.googleapis.com/v1/projects/{a.project}/feeds", headers=hdr)
     names = {f["name"].split("/")[-1] for f in r.json().get("feeds", [])} if r.ok else set()
-    print("  " + (", ".join(sorted(names)) or f"none ({r.status_code})"))
+    print("  " + (", ".join(sorted(names)) or f"none ({r.status_code} {r.text[:160]})"))
     if not FEEDS <= names:
         failures.append(f"feeds missing: {FEEDS - names}")
 
@@ -49,7 +49,8 @@ def main() -> int:
         with urllib.request.urlopen(req, timeout=20) as resp:
             print(f"  {resp.status} {resp.read(200).decode()}")
     except Exception as exc:  # noqa: BLE001
-        print(f"  unreachable: {exc}")
+        body = getattr(exc, "read", lambda: b"")()[:160]
+        print(f"  unreachable: {exc} {body!r}")
         failures.append("guardian unhealthy")
 
     print("== findings, last 24 h")

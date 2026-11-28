@@ -91,15 +91,16 @@ resource "google_monitoring_alert_policy" "waste" {
   display_name = "finops: estimated waste above budget"
   combiner     = "OR"
   conditions {
-    display_name = "waste_usd_month total"
+    display_name = "waste_usd_month summed over categories"
     condition_threshold {
-      filter          = "resource.type = \"global\" AND metric.type = \"custom.googleapis.com/finops/waste_usd_month\" AND metric.labels.category = \"total\""
+      filter          = "resource.type = \"global\" AND metric.type = \"custom.googleapis.com/finops/waste_usd_month\""
       comparison      = "COMPARISON_GT"
       threshold_value = var.waste_alert_usd_month
       duration        = "0s"
       aggregations {
-        alignment_period   = "3600s"
-        per_series_aligner = "ALIGN_MAX"
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_MAX"
+        cross_series_reducer = "REDUCE_SUM"
       }
       trigger { count = 1 }
     }
@@ -155,7 +156,7 @@ resource "google_monitoring_dashboard" "posture" {
               dataSets = [{
                 plotType = "STACKED_AREA"
                 timeSeriesQuery = { timeSeriesFilter = {
-                  filter      = "resource.type = \"global\" AND metric.type = \"custom.googleapis.com/finops/waste_usd_month\" AND metric.labels.category != \"total\""
+                  filter      = "resource.type = \"global\" AND metric.type = \"custom.googleapis.com/finops/waste_usd_month\""
                   aggregation = { alignmentPeriod = "3600s", perSeriesAligner = "ALIGN_MAX", crossSeriesReducer = "REDUCE_SUM", groupByFields = ["metric.label.category"] }
                 } }
               }]

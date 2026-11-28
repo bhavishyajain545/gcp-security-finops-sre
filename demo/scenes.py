@@ -182,7 +182,7 @@ async def main() -> None:
     page = await demo.start()
     pol_tab = dash_tab = ci_tab = None
     if use_cdp:
-        pol_tab = await demo.new_tab(o["orgpolicy_url"])
+        pol_tab = await demo.new_tab(f"https://console.cloud.google.com/iam-admin/orgpolicies/custom.requireCostCenterLabel?project={PROJECT}")
         dash_tab = await demo.new_tab(o["dashboard_url"])
         if CI_URL:
             ci_tab = await demo.new_tab(CI_URL)

@@ -113,8 +113,7 @@ def write_metrics(by_cat: dict[str, tuple[int, float]]) -> None:
     client = monitoring_v3.MetricServiceClient()
     series = []
     now = int(time.time())
-    total = sum(v[1] for v in by_cat.values())
-    for cat, (n, usd) in list(by_cat.items()) + [("total", (sum(v[0] for v in by_cat.values()), total))]:
+    for cat, (n, usd) in by_cat.items():  # the total is a cross-series SUM in the alert/dashboard, not a category
         for kind, val in (("finops/waste_usd_month", float(usd)), ("finops/resources_flagged", int(n))):
             ts = monitoring_v3.TimeSeries()
             ts.metric.type = f"custom.googleapis.com/{kind}"
