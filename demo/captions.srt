@@ -1,0 +1,171 @@
+1
+00:00:00,300 --> 00:00:06,096
+This project is a security and FinOps posture that acts, built the way an SRE would build it.
+
+2
+00:00:06,096 --> 00:00:06,844
+Four layers.
+
+3
+00:00:06,844 --> 00:00:16,629
+Prevent: organization policies as code, plus a custom constraint written for this organization that refuses any compute instance without a cost-center label.
+
+4
+00:00:16,629 --> 00:00:22,861
+Detect: Cloud Asset Inventory feeds publish every IAM and resource change to Pub Sub within seconds.
+
+5
+00:00:22,861 --> 00:00:38,753
+Respond: a Cloud Run guardian evaluates each change against a unit-tested rule set, fixes what is safe to fix on its own, alerts a human for the rest, and writes every decision to BigQuery with the detect-to-fix latency, which is the S L I of the control.
+
+6
+00:00:38,753 --> 00:00:49,161
+Optimise: a scheduled scanner prices the waste in the project, a janitor deletes expired sandbox resources, and a budget at one hundred percent stops sandbox machines.
+
+7
+00:00:49,161 --> 00:00:54,708
+Everything is Terraform, and a keyless read-only pipeline verifies the posture every day.
+
+8
+00:01:05,108 --> 00:01:10,292
+Prevention first, because a refused change is a finding that never existed.
+
+9
+00:01:10,292 --> 00:01:11,329
+Three attempts.
+
+10
+00:01:11,329 --> 00:01:15,960
+A service account key: refused, key creation is disabled by policy.
+
+11
+00:01:15,960 --> 00:01:23,564
+A public bucket: the allUsers binding is refused by public access prevention, inherited from the organization.
+
+12
+00:01:23,564 --> 00:01:32,135
+And a virtual machine without a cost-center label: refused by the custom constraint, with the constraint named in the error.
+
+13
+00:01:32,135 --> 00:01:35,108
+The same machine with the label is created.
+
+14
+00:01:35,108 --> 00:01:38,564
+Cost attribution is a precondition, not a cleanup.
+
+15
+00:01:40,179 --> 00:01:48,269
+The policies as the console shows them for this project: the built-in constraints and the custom one, all enforced, all declared in Terraform.
+
+16
+00:01:48,269 --> 00:01:56,643
+The custom constraint lives at the organization; the policy that enforces it lives on the project, so another project can opt in with one resource.
+
+17
+00:01:58,746 --> 00:02:00,656
+Now the detect and respond loop.
+
+18
+00:02:00,656 --> 00:02:04,654
+I create a firewall rule that allows S S H from the whole internet.
+
+19
+00:02:04,654 --> 00:02:11,517
+The asset feed sees the new rule, the guardian classifies it as an open firewall on an admin port, and disables it.
+
+20
+00:02:11,517 --> 00:02:20,648
+The drill measures the wall clock from the create call until the rule reads disabled; the finding in BigQuery records the latency from the change itself.
+
+21
+00:02:20,648 --> 00:02:25,362
+The rule is disabled, not deleted, so whoever created it can see what happened.
+
+22
+00:02:27,726 --> 00:02:32,428
+Second drill: someone grants editor on the project to an outside Google account.
+
+23
+00:02:32,428 --> 00:02:43,123
+The IAM policy feed publishes the new binding, the guardian recognises a sensitive role granted to a principal outside the allow list, and writes the policy back without that member.
+
+24
+00:02:43,123 --> 00:02:57,990
+The project's own service accounts and the owner are allow-listed; a foreign service account would only raise an alert, because that might be a legitimate deployment identity, and that distinction is written in the rules, not left to whoever is on call.
+
+25
+00:03:00,346 --> 00:03:07,895
+Every decision lands in one ledger: the rule, the severity, the asset, what was done, and the seconds from change to fix.
+
+26
+00:03:07,895 --> 00:03:17,627
+The guardian also logs every event it evaluates, including the ones that produced no finding, so a quiet log means the loop is alive, not that it is broken.
+
+27
+00:03:17,627 --> 00:03:21,370
+The same findings drive custom metrics and a critical alert.
+
+28
+00:03:23,717 --> 00:03:25,632
+FinOps with the same discipline.
+
+29
+00:03:25,632 --> 00:03:35,985
+I plant typical waste: an unattached disk, a reserved external I P nobody uses, a stopped machine that still pays for its disk, and a running machine without an owner label.
+
+30
+00:03:35,985 --> 00:03:40,653
+The scan prices each item in dollars per month and writes a ledger of its own.
+
+31
+00:03:40,653 --> 00:03:49,451
+Then the same job runs as the janitor: it deletes only resources labelled sandbox whose time-to-live label has passed, and reports everything else.
+
+32
+00:03:49,451 --> 00:03:56,573
+Deleting on heuristics is how cost tooling loses trust; deleting on an explicit contract is boring, which is the point.
+
+33
+00:03:58,949 --> 00:04:05,043
+A budget on the project publishes to Pub Sub at fifty, ninety and one hundred percent, and on forecast.
+
+34
+00:04:05,043 --> 00:04:14,449
+Billing notifies on its own schedule, so the drill publishes a message in exactly Cloud Billing's format, flagged as simulated, at one hundred and two percent.
+
+35
+00:04:14,449 --> 00:04:19,833
+The guardian stops every running sandbox machine, and the finding says it was a simulation.
+
+36
+00:04:19,833 --> 00:04:21,845
+The response path is the real one.
+
+37
+00:04:23,454 --> 00:04:31,858
+The dashboard: violations by rule and action, detect-to-fix seconds, estimated waste by category, resources flagged.
+
+38
+00:04:31,858 --> 00:04:37,146
+Two alerts: any critical finding, and waste above twenty dollars a month.
+
+39
+00:04:37,146 --> 00:04:51,853
+And the pipeline: on every push and every morning, GitHub Actions unit-tests the rules and then, keylessly and read-only, verifies the live posture: policies effective, feeds present, guardian answering.
+
+40
+00:04:51,853 --> 00:04:54,678
+If the posture drifts, the build fails.
+
+41
+00:04:56,784 --> 00:05:16,075
+Everything shown is in the repository: the policies and the custom constraint, the feeds, the guardian with its rules and tests, the scanner and janitor, the budget wiring, the ledger, metrics, alerts and dashboard, the drills with their measured seconds, and the teardown that removes it all, including the constraint from the organization.
+
+42
+00:05:16,075 --> 00:05:17,829
+Idle, this costs about nothing.
+
+43
+00:05:17,829 --> 00:05:18,960
+Thanks for watching.

@@ -41,11 +41,12 @@ read-only CI verifies the live posture every day and fails on drift.
 
 | | |
 |---|---|
-| Open firewall → disabled | RESULT_FIREWALL |
-| Rogue editor grant → revoked | RESULT_IAM |
-| Prevented at the API | SA key, public bucket, unlabelled VM: all three refused with the constraint named |
-| Waste scan | RESULT_WASTE |
-| Budget 100% → sandbox stopped | RESULT_BUDGET |
+| Open firewall → disabled | **11.6 s** from the change (feed window) to the rule reading disabled; 13.1 s wall-clock around the drill's create call and polling |
+| Rogue editor grant → revoked | **3.2 s** detect-to-fix; 9.5 s wall-clock (validation runs: 3.1–4.4 s / 12.6–13.9 s) |
+| Prevented at the API | SA key, public bucket, unlabelled VM: all three refused with the constraint named; the same VM with `cost-center` created |
+| Waste scan | 5 resources flagged, **US$13.10/month** (idle IP 7.30, 50 GB pd-balanced 5.00, stopped VM's disk 0.80, unlabelled VM, bucket without lifecycle); janitor deleted the 3 expired sandbox items and nothing else |
+| Budget 100% → sandbox stopped | VM `STOPPING` **5.6 s** after the (simulated, flagged) 102% notification |
+| Guardian on its own | the real budget also published (0%, recorded as `budget_threshold`); the second, stale snapshot of each IAM change is recorded as `already_compliant` rather than counted as a fix |
 
 ## What is where
 

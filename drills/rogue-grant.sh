@@ -15,4 +15,4 @@ else
   echo "!! binding still present after 240 s"
 fi
 echo "editors now: $(g projects get-iam-policy "$PROJECT_ID" --flatten='bindings[].members' --filter='bindings.role=roles/editor' --format='value(bindings.members)' | tr '\n' ' ')"
-finding project_rogue_grant
+finding project_rogue_grant 2   # the feed delivers a second, stale snapshot a second later: recorded as already_compliant, not as a second fix

@@ -152,18 +152,18 @@
 <section id="results"><div class="wrap">
   <h2>Results from the recorded run</h2>
   <div class="kpis">
-    <div class="kpi"><b>KPI_FW</b><span>open firewall → disabled (change → fix, from the feed window)</span></div>
-    <div class="kpi"><b>KPI_IAM</b><span>rogue editor grant → revoked</span></div>
-    <div class="kpi"><b>KPI_WASTE</b><span>estimated waste found by the scan, USD/month</span></div>
-    <div class="kpi"><b>KPI_BUDGET</b><span>budget notification → sandbox VM stopping</span></div>
+    <div class="kpi"><b>11.6 s</b><span>open firewall → disabled (change → fix, from the feed window)</span></div>
+    <div class="kpi"><b>3.2 s</b><span>rogue editor grant → revoked</span></div>
+    <div class="kpi"><b>$13.10</b><span>estimated waste found by the scan, USD/month</span></div>
+    <div class="kpi"><b>5.6 s</b><span>budget notification → sandbox VM stopping</span></div>
   </div>
   <div class="tbl"><table>
     <tr><th>Measurement</th><th>Value</th><th>Notes</th></tr>
-    <tr><td>Prevented at the API</td><td>ROW_PREVENT</td><td>no detector involved; the constraint is named in the error</td></tr>
-    <tr><td>Open firewall</td><td>ROW_FW</td><td><code>latency_s</code> counts from the feed's change window; the drill's wall-clock includes the create call and the polling</td></tr>
-    <tr><td>Rogue grant</td><td>ROW_IAM</td><td>IAM-policy feed → guardian → <code>setIamPolicy</code> without the member</td></tr>
-    <tr><td>Waste scan + janitor</td><td>ROW_WASTE</td><td>prices are us-central1 list prices from <code>finops/prices.py</code></td></tr>
-    <tr><td>Budget</td><td>ROW_BUDGET</td><td>the message is simulated and says so; the response path is the real one</td></tr>
+    <tr><td>Prevented at the API</td><td>service-account key: <code>FAILED_PRECONDITION: Key creation is not allowed</code> · <code>allUsers</code> on a fresh bucket: refused by <code>constraints/storage.publicAccessPrevention</code> (binding count 0) · VM without <code>cost-center</code>: refused by <code>custom.requireCostCenterLabel</code>; with the label: created, then deleted again</td><td>no detector involved; the constraint is named in the error</td></tr>
+    <tr><td>Open firewall</td><td><code>tcp:22</code> from <code>0.0.0.0/0</code> on <code>default</code> → disabled by the guardian: <code>latency_s</code> 11.6 (change → remediation returned, including retries while the create operation was still "not ready"); 13.1 s wall-clock in the drill</td><td><code>latency_s</code> counts from the feed's change window; the drill's wall-clock includes the create call and the polling</td></tr>
+    <tr><td>Rogue grant</td><td><code>roles/editor</code> to an outside Google account → revoked: 3.2 s detect-to-fix, 9.5 s wall-clock; the feed's second, stale snapshot one second later was recorded as <code>already_compliant</code></td><td>IAM-policy feed → guardian → <code>setIamPolicy</code> without the member</td></tr>
+    <tr><td>Waste scan + janitor</td><td>5 flagged, US$13.10/month: idle external IP 7.30 · unattached 50 GB pd-balanced 5.00 · stopped e2-small's 20 GB disk 0.80 · unlabelled VM 0 · bucket without lifecycle 0; <code>JANITOR=1</code> deleted exactly the three <code>env=sandbox</code> items with an expired <code>ttl</code>, left the unlabelled VM and the bucket as reports</td><td>prices are us-central1 list prices from <code>finops/prices.py</code></td></tr>
+    <tr><td>Budget</td><td>notification at 102% of INR 500 (simulated=true) → <code>budget_overrun</code>, the running sandbox VM <code>STOPPING</code> after 5.6 s; the real budget also notified on its own schedule (0%, <code>budget_threshold</code>)</td><td>the message is simulated and says so; the response path is the real one</td></tr>
   </table></div>
 </div></section>
 

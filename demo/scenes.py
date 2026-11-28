@@ -168,8 +168,9 @@ async def main() -> None:
         d["ledger"] = wsl(f"bq query --project_id={PROJECT} --use_legacy_sql=false --format=pretty "
                           f"'SELECT FORMAT_TIMESTAMP(\"%H:%M:%S\", ts) AS time, rule, severity, action, ROUND(latency_s,1) AS detect_to_fix_s, asset "
                           f"FROM `{PROJECT}.posture.findings` ORDER BY ts DESC LIMIT 9' 2>/dev/null | grep -v '^$'")
-        d["events"] = wsl(f"gcloud logging read 'resource.type=cloud_run_revision AND resource.labels.service_name=guardian AND textPayload:\"\\\"event\\\"\"' "
-                          f"--project {PROJECT} --freshness=2h --limit 8 --format='value(textPayload)' 2>/dev/null | cut -c1-170")
+        # Cloud Run parses the guardian's JSON log lines into jsonPayload
+        d["events"] = wsl(f"gcloud logging read 'resource.type=cloud_run_revision AND resource.labels.service_name=guardian AND jsonPayload.event:*' "
+                          f"--project {PROJECT} --freshness=3h --limit 12 --format='table(timestamp.date(\"%H:%M:%S\"),jsonPayload.event,jsonPayload.asset,jsonPayload.content,jsonPayload.findings)' 2>/dev/null")
         d["tfcount"] = wsl("terraform -chdir=terraform state list | wc -l")
         d["tfout"] = wsl("terraform -chdir=terraform output -no-color | grep -vE 'image|table|topic|_url|number'")
         return d
@@ -257,7 +258,7 @@ async def main() -> None:
     async def s6():
         await replay(page, [
             ("bq query 'SELECT time, rule, severity, action, detect_to_fix_s, asset FROM posture.findings ORDER BY ts DESC LIMIT 9'", drills["ledger"]),
-            ("gcloud logging read 'service_name=guardian AND textPayload:\"event\"' --limit 8", drills["events"]),
+            ("gcloud logging read 'service_name=guardian AND jsonPayload.event:*' --limit 12 --format=table(...)", drills["events"]),
         ], spread=alen["ledger"] * 0.5, hold=3.0)
     await demo.scene("Ledger", NARRATION["ledger"], s6, hold=1.0)
 

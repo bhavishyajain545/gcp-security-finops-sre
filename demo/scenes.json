@@ -1,0 +1,52 @@
+[
+  {
+    "title": "Architecture",
+    "start": 0.3,
+    "end": 64.51
+  },
+  {
+    "title": "Prevent",
+    "start": 65.11,
+    "end": 99.58
+  },
+  {
+    "title": "Policies",
+    "start": 100.18,
+    "end": 118.15
+  },
+  {
+    "title": "Open firewall",
+    "start": 118.75,
+    "end": 146.37
+  },
+  {
+    "title": "Rogue grant",
+    "start": 147.73,
+    "end": 179.0
+  },
+  {
+    "title": "Ledger",
+    "start": 180.35,
+    "end": 202.38
+  },
+  {
+    "title": "Waste and janitor",
+    "start": 203.72,
+    "end": 237.58
+  },
+  {
+    "title": "Budget",
+    "start": 238.95,
+    "end": 262.85
+  },
+  {
+    "title": "Dashboard and CI",
+    "start": 263.45,
+    "end": 296.18
+  },
+  {
+    "title": "Wrap-up",
+    "start": 296.78,
+    "end": 320.46
+  }
+]
