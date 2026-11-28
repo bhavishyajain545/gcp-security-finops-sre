@@ -34,6 +34,20 @@ resource "google_project_iam_member" "ci_roles" {
   member   = google_service_account.ci.member
 }
 
+# roles/cloudasset.viewer covers assets, not feeds; the verifier needs to list the feeds without owning them
+resource "google_project_iam_custom_role" "feed_reader" {
+  role_id     = "assetFeedReader"
+  title       = "Asset feed reader"
+  description = "list/get Cloud Asset Inventory feeds (posture verification)"
+  permissions = ["cloudasset.feeds.get", "cloudasset.feeds.list"]
+}
+
+resource "google_project_iam_member" "ci_feed_reader" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.feed_reader.id
+  member  = google_service_account.ci.member
+}
+
 resource "google_bigquery_dataset_iam_member" "ci_bq" {
   dataset_id = google_bigquery_dataset.posture.dataset_id
   role       = "roles/bigquery.dataViewer"
