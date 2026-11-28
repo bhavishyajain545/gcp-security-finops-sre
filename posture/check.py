@@ -32,7 +32,7 @@ def main() -> int:
     for c in POLICIES:
         r = s.post(f"https://orgpolicy.googleapis.com/v2/projects/{a.project}/policies/{c}:getEffectivePolicy", headers=hdr, json={})
         enforced = r.ok and any(rule.get("enforce") for rule in r.json().get("spec", {}).get("rules", []))
-        print(f"  {c:<42} {'ENFORCED' if enforced else 'NOT ENFORCED'}")
+        print(f"  {c:<42} {'ENFORCED' if enforced else 'NOT ENFORCED' if r.ok else f'UNKNOWN (HTTP {r.status_code})'}")
         if not enforced:
             failures.append(f"policy {c} not enforced")
 

@@ -26,7 +26,9 @@ resource "google_service_account" "ci" {
 }
 
 resource "google_project_iam_member" "ci_roles" {
-  for_each = toset(["roles/viewer", "roles/orgpolicy.policyViewer", "roles/cloudasset.viewer", "roles/bigquery.jobUser", "roles/run.invoker"])
+  # serviceUsageConsumer: viewer lacks serviceusage.services.use, which every call that names this project as its quota
+  # project (x-goog-user-project: Org Policy, Asset Inventory) needs
+  for_each = toset(["roles/viewer", "roles/orgpolicy.policyViewer", "roles/cloudasset.viewer", "roles/bigquery.jobUser", "roles/run.invoker", "roles/serviceusage.serviceUsageConsumer"])
   project  = var.project_id
   role     = each.value
   member   = google_service_account.ci.member
