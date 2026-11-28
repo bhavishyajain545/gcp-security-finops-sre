@@ -16,6 +16,7 @@ permissions:
 env:
   PROJECT_ID: bj-sec-finops
   REGION: us-central1
+  GUARDIAN_URL: https://guardian-21961970479.us-central1.run.app   # Cloud Run's deterministic URL: guardian-<project number>.<region>.run.app
 
 jobs:
   rules:
@@ -36,14 +37,21 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q google-auth requests
+      # Two credentials from one OIDC exchange: an access token for the APIs (ADC) and an ID token for the guardian
+      # (audience = the service's deterministic URL; gcloud cannot mint audience-bound ID tokens for federated identities).
       - id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: sa-github-ci@bj-sec-finops.iam.gserviceaccount.com
-      - uses: google-github-actions/setup-gcloud@v2
+      - id: idtoken
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: sa-github-ci@bj-sec-finops.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: ${{ env.GUARDIAN_URL }}
+          id_token_include_email: true
+          create_credentials_file: false
       - name: Verify the live posture
-        run: |
-          URL="$(gcloud run services describe guardian --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
-          TOKEN="$(gcloud auth print-identity-token --audiences="$URL" --impersonate-service-account=sa-github-ci@${PROJECT_ID}.iam.gserviceaccount.com --include-email 2>/dev/null || gcloud auth print-identity-token --audiences="$URL")"
-          python posture/check.py --project "$PROJECT_ID" --guardian-url "$URL" --id-token "$TOKEN"
+        run: python posture/check.py --project "$PROJECT_ID" --guardian-url "$GUARDIAN_URL" --id-token "${{ steps.idtoken.outputs.id_token }}"

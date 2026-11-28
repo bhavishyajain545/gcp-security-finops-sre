@@ -35,6 +35,10 @@ _mon = monitoring_v3.MetricServiceClient()
 
 
 # ------------------------------------------------------------------ remediations
+class AlreadyCompliant(Exception):
+    """The feed delivered a stale or duplicate snapshot: the live resource is already fine. Recorded, not counted as a fix."""
+
+
 def bucket_make_private(name: str, f: Finding) -> str:
     b = storage.Client(project=PROJECT).bucket(name)
     policy = b.get_iam_policy(requested_policy_version=3)
@@ -43,6 +47,8 @@ def bucket_make_private(name: str, f: Finding) -> str:
         before = len(binding["members"])
         binding["members"] = {m for m in binding["members"] if m not in PUBLIC_MEMBERS}
         removed += before - len(binding["members"])
+    if removed == 0:
+        raise AlreadyCompliant("no public member on the live bucket")
     policy.bindings = [bd for bd in policy.bindings if bd["members"]]
     b.set_iam_policy(policy)
     b.iam_configuration.public_access_prevention = "enforced"
@@ -51,7 +57,10 @@ def bucket_make_private(name: str, f: Finding) -> str:
 
 
 def firewall_disable(name: str, f: Finding) -> str:
-    op = compute_v1.FirewallsClient().patch(project=PROJECT, firewall=name, firewall_resource=compute_v1.Firewall(disabled=True))
+    client = compute_v1.FirewallsClient()
+    if client.get(project=PROJECT, firewall=name).disabled:
+        raise AlreadyCompliant("rule already disabled")
+    op = client.patch(project=PROJECT, firewall=name, firewall_resource=compute_v1.Firewall(disabled=True))
     op.result(timeout=120)
     return "rule disabled (kept for forensics)"
 
@@ -71,6 +80,8 @@ def project_revoke(name: str, f: Finding) -> str:
             if binding.HasField("condition"):
                 nb.condition.CopyFrom(binding.condition)
             kept.append(nb)
+    if not removed:
+        raise AlreadyCompliant("binding already gone from the live policy")
     del policy.bindings[:]
     policy.bindings.extend(kept)
     client.set_iam_policy(request=iam_policy_pb2.SetIamPolicyRequest(resource=resource, policy=policy))
@@ -87,6 +98,8 @@ def remediate(f: Finding, attempts: int = 15, delay: float = 2.0) -> str:
     for i in range(attempts):
         try:
             return REMEDIATIONS[f.remediation](f.asset, f)
+        except AlreadyCompliant:
+            raise
         except Exception as exc:  # noqa: BLE001
             if i + 1 == attempts or not any(t in str(exc) for t in TRANSIENT):
                 raise
@@ -160,6 +173,8 @@ def asset():
                 note = remediate(f)
                 latency = (time.time() - t_change) if t_change else None
                 record(f, "remediated", latency, note)
+            except AlreadyCompliant as exc:
+                record(f, "already_compliant", None, str(exc))
             except Exception as exc:  # noqa: BLE001  record the failure, ack the message (retrying will not help a 403)
                 record(f, "remediation_failed", None, f"{type(exc).__name__}: {str(exc)[:300]}")
         else:

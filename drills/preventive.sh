@@ -23,4 +23,4 @@ g compute instances create drill-nolabel --zone "$ZONE" --machine-type e2-micro 
 echo "   -> exists: $(g compute instances list --filter='name:drill-nolabel' --format='value(name)' 2>/dev/null | grep -c drill-nolabel) (0 = refused)"
 echo "== 3b the same VM with cost-center=sre-portfolio"
 g compute instances create drill-nolabel --zone "$ZONE" --machine-type e2-micro --no-address --labels=env=sandbox,cost-center=sre-portfolio,owner=bhavishya,ttl=expired --format='value(name,status)' 2>&1 | tail -1 | sed 's/^/   created: /'
-g compute instances delete drill-nolabel --zone "$ZONE" >/dev/null 2>&1 &
+g compute instances delete drill-nolabel --zone "$ZONE" >/dev/null 2>&1 && echo "   (deleted again: the point was the refusal)"
