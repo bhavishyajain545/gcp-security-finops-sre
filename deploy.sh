@@ -14,7 +14,9 @@ case "$MODE" in
   images)
     TAG="${2:-v$(date -u +%m%d%H%M)}"
     gcloud builds submit --project "$PROJECT_ID" --region "$REGION" --config cloudbuild.yaml --substitutions="_TAG=${TAG},_REGION=${REGION}" . --quiet | tail -2
-    terraform -chdir=terraform apply -input=false -auto-approve -var "image_tag=${TAG}" | tail -3
+    # persist the tag in tfvars: a later plain `terraform apply` must not roll the service back to the default tag
+    if grep -qE '^image_tag' terraform/terraform.tfvars; then sed -i "s/^image_tag.*/image_tag       = \"${TAG}\"/" terraform/terraform.tfvars; else echo "image_tag       = \"${TAG}\"" >> terraform/terraform.tfvars; fi
+    terraform -chdir=terraform apply -input=false -auto-approve | grep -E "Apply complete|Error"
     exit 0 ;;
   scan)
     gcloud run jobs execute finops-scan --project "$PROJECT_ID" --region "$REGION" --wait --quiet
