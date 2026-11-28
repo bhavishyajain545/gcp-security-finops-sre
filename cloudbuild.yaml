@@ -1,0 +1,15 @@
+# Cloud Build: the two images (deploy.sh). CI never builds or deploys; it only verifies.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/apps/guardian:${_TAG}", "guardian"]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/${PROJECT_ID}/apps/finops-scan:${_TAG}", "finops"]
+images:
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/apps/guardian:${_TAG}"
+  - "${_REGION}-docker.pkg.dev/${PROJECT_ID}/apps/finops-scan:${_TAG}"
+substitutions:
+  _TAG: v1
+  _REGION: us-central1
+options:
+  logging: CLOUD_LOGGING_ONLY
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/sa-build@${PROJECT_ID}.iam.gserviceaccount.com

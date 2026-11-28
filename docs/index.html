@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security + FinOps posture that acts</title>
+<meta name="description" content="Guardrails on Google Cloud that act: org policy as code with a custom constraint, Cloud Asset Inventory feeds into a Cloud Run guardian that remediates in seconds, a waste scanner with a TTL janitor, a budget that stops sandbox VMs, a BigQuery ledger with detect-to-fix latency, keyless read-only CI. Terraform, drills with measured numbers.">
+<style>
+  :root{
+    --bg:#0b1020; --panel:#121a30; --ink:#e8edf7; --muted:#9aa8c7; --line:#263157;
+    --blue:#4c8dff; --blue-soft:rgba(76,141,255,.16); --amber:#fbbf24; --amber-soft:rgba(251,191,36,.16);
+    --green:#34d399; --green-soft:rgba(52,211,153,.16); --red:#fb7185; --red-soft:rgba(251,113,133,.16);
+    --purple:#c084fc; --purple-soft:rgba(192,132,252,.16); --cyan:#22d3ee; --cyan-soft:rgba(34,211,238,.16); --code:#070b16; --code-ink:#d7dde5; --radius:14px;
+  }
+  :root:not([data-theme="light"]) { color-scheme: dark; }
+  :root[data-theme="light"]{
+    --bg:#f6f8fc; --panel:#ffffff; --ink:#131a2b; --muted:#56627a; --line:#dde3ee; --code:#0f1419; --code-ink:#e6edf3;
+    --blue:#1a56db; --amber:#b45309; --green:#047857; --red:#be123c; --purple:#7e22ce; --cyan:#0e7490;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    background-image:radial-gradient(900px 400px at 30% -10%, rgba(192,132,252,.14), transparent 60%),radial-gradient(700px 400px at 100% 100%, rgba(251,191,36,.10), transparent 60%)}
+  a{color:var(--blue)}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+  header{padding:56px 0 24px}
+  .eyebrow{color:var(--muted);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px}
+  h1{font-size:clamp(28px,4.5vw,46px);line-height:1.12;margin:0 0 14px;letter-spacing:-.01em}
+  .lede{font-size:18px;color:var(--muted);max-width:820px;margin:0 0 20px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .pill{font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+  .cta{display:inline-flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:10px 16px;border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;font-weight:600}
+  .btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+  nav.toc{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5;backdrop-filter:blur(6px)}
+  nav.toc .wrap{display:flex;gap:18px;overflow-x:auto;padding:10px 16px;font-size:14px;white-space:nowrap}
+  nav.toc a{text-decoration:none;color:var(--muted)} nav.toc a:hover{color:var(--ink)}
+  section{padding:44px 0;border-top:1px solid var(--line)}
+  h2{font-size:26px;margin:0 0 6px} .sub{color:var(--muted);margin:0 0 22px}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card b{display:block;margin-bottom:6px}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  .card,.grid>*{min-width:0}
+  .lane-blue{border-top:3px solid var(--blue)} .lane-amber{border-top:3px solid var(--amber)} .lane-green{border-top:3px solid var(--green)} .lane-red{border-top:3px solid var(--red)} .lane-purple{border-top:3px solid var(--purple)} .lane-cyan{border-top:3px solid var(--cyan)}
+  .diagram{position:relative;width:100%;aspect-ratio:1400/800;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#0b1020}
+  .diagram iframe{position:absolute;left:0;top:0;width:1400px;height:800px;border:0;transform-origin:0 0}
+  .diagram img{display:none;width:100%;height:auto}
+  figcaption{font-size:14px;color:var(--muted);padding:8px 4px 0}
+  pre{background:var(--code);color:var(--code-ink);padding:14px 16px;border-radius:10px;overflow:auto;font:13.5px/1.55 Consolas,"Cascadia Mono",ui-monospace,monospace;border:1px solid var(--line)}
+  code{font-family:Consolas,"Cascadia Mono",ui-monospace,monospace;font-size:.93em;background:var(--blue-soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+  pre code{background:none;padding:0}
+  .tbl{overflow-x:auto;border-radius:var(--radius)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:15px}
+  th{background:var(--blue-soft);font-weight:600}
+  tr:last-child td{border-bottom:0}
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+  .steps li{position:relative;padding:14px 16px 14px 58px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:16px;top:14px;width:30px;height:30px;border-radius:50%;background:var(--purple);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+  .steps li b{display:block;margin-bottom:4px}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;margin-right:6px;font-weight:600}
+  .t-blue{background:var(--blue-soft);color:var(--blue)} .t-amber{background:var(--amber-soft);color:var(--amber)} .t-green{background:var(--green-soft);color:var(--green)} .t-red{background:var(--red-soft);color:var(--red)} .t-purple{background:var(--purple-soft);color:var(--purple)} .t-cyan{background:var(--cyan-soft);color:var(--cyan)}
+  .video{aspect-ratio:16/9;width:100%;border-radius:var(--radius);background:#000;border:1px solid var(--line)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+  .kpi b{display:block;font-size:26px;margin-bottom:2px} .kpi span{font-size:13px;color:var(--muted)}
+  footer{padding:40px 0;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+  @media (max-width:640px){ th,td{font-size:14px} header{padding-top:36px} }
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <p class="eyebrow">Google Cloud portfolio · project 8 of the series</p>
+  <h1>Security + FinOps posture that acts: prevent, detect, respond, optimise</h1>
+  <p class="lede">Guardrails that do something, measured the way a service is measured. Org policies as code and a custom constraint refuse the dangerous and the unattributable before they exist. Cloud Asset Inventory feeds push every change to a Cloud Run guardian that fixes what is safe to fix on its own, alerts a human for the rest, and records every decision with its detect-to-fix latency. A scheduled waste scanner prices what is idle and, as the TTL janitor, deletes expired sandbox resources. A budget at 100% stops sandbox VMs. Five drills on camera, with the seconds.</p>
+  <div class="pills">
+    <span class="pill">Organization Policy</span><span class="pill">Custom constraints</span><span class="pill">Cloud Asset Inventory feeds</span><span class="pill">Pub/Sub push (OIDC)</span><span class="pill">Cloud Run</span><span class="pill">Auto-remediation</span><span class="pill">BigQuery ledger</span><span class="pill">Cloud Monitoring</span><span class="pill">Billing budgets</span><span class="pill">FinOps</span><span class="pill">Terraform</span><span class="pill">WIF keyless CI</span>
+  </div>
+  <div class="cta">
+    <a class="btn" href="#demo">Watch the demo</a>
+    <a class="btn ghost" href="https://github.com/bhavishyajain545/gcp-security-finops-sre">Source on GitHub</a>
+    <a class="btn ghost" href="https://github.com/bhavishyajain545/gcp-security-finops-sre/blob/main/REBUILD.md">Rebuild runbook</a>
+    <a class="btn ghost" href="https://github.com/bhavishyajain545/gcp-security-finops-sre/blob/main/guardian/rules.py">The rules</a>
+  </div>
+</div></header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#demo">Demo</a><a href="#architecture">Architecture</a><a href="#layers">Four layers</a><a href="#rules">The rules</a><a href="#drills">Drills</a><a href="#results">Results</a><a href="#deploy">Deploy it</a><a href="#lessons">Lessons</a>
+</div></nav>
+
+<section id="demo"><div class="wrap">
+  <h2>Demo</h2>
+  <p class="sub">Narrated, against the live project: the policies in the console → three things the platform refuses → an SSH-from-anywhere firewall rule disabled by the guardian, timed → a rogue editor grant revoked, timed → the findings ledger → planted waste priced, then the janitor → a 102% budget notification stopping the sandbox VM → the dashboard → the keyless posture check in CI.</p>
+  <video class="video" controls preload="metadata" poster="architecture.png">
+    <source src="https://github.com/bhavishyajain545/gcp-security-finops-sre/raw/main/demo/demo.mp4" type="video/mp4">
+    <track kind="captions" src="https://github.com/bhavishyajain545/gcp-security-finops-sre/raw/main/demo/captions.srt" srclang="en" label="English">
+    Your browser does not support the video tag. <a href="https://github.com/bhavishyajain545/gcp-security-finops-sre/raw/main/demo/demo.mp4">Download demo.mp4</a>.
+  </video>
+  <p class="sub" style="margin-top:10px">Transcript: <a href="https://github.com/bhavishyajain545/gcp-security-finops-sre/blob/main/demo/transcript.md">demo/transcript.md</a> · Captions: <a href="https://github.com/bhavishyajain545/gcp-security-finops-sre/blob/main/demo/captions.srt">demo/captions.srt</a>. Every drill in the video is a real change on the real project; the numbers below come from them.</p>
+</div></section>
+
+<section id="architecture"><div class="wrap">
+  <h2>Architecture</h2>
+  <p class="sub">Live diagram (the dashed lines animate): prevention on the left, the detect → respond loop with its stopwatch on the right, FinOps underneath, the Terraform platform at the bottom.</p>
+  <figure style="margin:0">
+    <div class="diagram" id="diagram"><iframe src="architecture.html" title="Architecture diagram" loading="lazy"></iframe><img src="architecture.png" alt="Architecture diagram"></div>
+    <figcaption>Terraform owns the org policies and the org-level custom constraint, both asset feeds, the Pub/Sub topics and push subscriptions, the guardian service, the scan job and its schedule, the budget, the BigQuery dataset and tables, metric descriptors, alerts, dashboard, five service accounts and Workload Identity Federation.</figcaption>
+  </figure>
+  <script>
+    (function(){const d=document.getElementById('diagram'),f=d.querySelector('iframe');function fit(){f.style.transform='scale('+(d.clientWidth/1400)+')';}fit();addEventListener('resize',fit);
+     f.addEventListener('error',()=>{f.style.display='none';d.querySelector('img').style.display='block';});})();
+  </script>
+</div></section>
+
+<section id="layers"><div class="wrap">
+  <h2>Four layers, one ledger</h2>
+  <ol class="steps">
+    <li><b>Prevent <span class="tag t-purple">Organization Policy</span></b>Project-level policies in <code>terraform/orgpolicy.tf</code>: no service-account keys (creation or upload), uniform bucket-level access, OS Login, no automatic grants to default service accounts; public access prevention is inherited from the organisation. Plus a <b>custom constraint</b> written for this org: <code>compute.googleapis.com/Instance</code> CREATE is allowed only when the resource carries a <code>cost-center</code> label. The platform refuses; nothing has to be detected.</li>
+    <li><b>Detect <span class="tag t-cyan">Cloud Asset Inventory</span></b>Two project feeds: <code>iam-policy-changes</code> (bucket, project and service-account IAM policies) and <code>resource-changes</code> (firewall rules, bucket configuration, instances). Each change is published to Pub/Sub <code>asset-changes</code> within seconds, with the prior state and the change window.</li>
+    <li><b>Respond <span class="tag t-green">Cloud Run guardian</span></b>A push subscription (OIDC token of a dedicated service account, the only identity allowed to invoke) delivers each message to <code>/asset</code>. <code>rules.py</code>, pure and unit-tested, returns findings; the app remediates the safe ones (make a bucket private, disable a firewall rule, revoke a rogue binding) and only alerts on the ambiguous ones (a foreign service account holding owner, impersonation grants to outsiders). Every finding goes to BigQuery <code>posture.findings</code> with <code>latency_s</code> = seconds from the change to the remediation returning, and to custom metrics that drive the CRITICAL alert and the dashboard.</li>
+    <li><b>Optimise <span class="tag t-amber">finops-scan</span></b>A Cloud Run job, daily and on demand, inventories disks, instances, addresses, snapshots and buckets, prices each item of waste in USD/month from a list-price table, writes <code>posture.waste</code> and metrics, alerts above US$20/month. With <code>JANITOR=1</code> it deletes resources labelled <code>env=sandbox</code> whose <code>ttl</code> label (<code>YYYY-MM-DDtHH-MM</code>, UTC) has passed, and nothing else. A budget on the project (INR 500/month, credits excluded) publishes to <code>budget-alerts</code>; at 100% the guardian stops every running sandbox VM.</li>
+  </ol>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <h2>The rules</h2>
+  <p class="sub"><code>guardian/rules.py</code>, ten unit tests in <code>guardian/test_rules.py</code>, run by CI on every push.</p>
+  <div class="tbl"><table>
+    <tr><th>Rule</th><th>Trigger</th><th>Severity</th><th>Response</th></tr>
+    <tr><td><code>bucket_public</code></td><td>bucket IAM contains <code>allUsers</code> / <code>allAuthenticatedUsers</code></td><td><span class="tag t-red">CRITICAL</span></td><td>remove the public members, enforce public access prevention on the bucket</td></tr>
+    <tr><td><code>firewall_open</code></td><td>INGRESS from <code>0.0.0.0/0</code> or <code>::/0</code> to 22, 3389 (incl. ranges) or all ports/protocols, rule enabled</td><td><span class="tag t-red">HIGH</span> / CRITICAL for "all"</td><td>disable the rule (kept for forensics)</td></tr>
+    <tr><td><code>project_rogue_grant</code></td><td>owner / editor / security-admin / IAM-admin / token-creator / key-admin granted on the project to a user, group, domain or allAuthenticatedUsers outside the allow-list</td><td><span class="tag t-red">CRITICAL</span></td><td>revoke that member from that binding</td></tr>
+    <tr><td><code>project_foreign_sa_grant</code></td><td>the same roles granted to a service account from another project</td><td><span class="tag t-amber">HIGH</span></td><td>alert only: a human decides</td></tr>
+    <tr><td><code>sa_impersonation_grant</code></td><td>token-creator / SA-user / key-admin on a service account for an outsider</td><td><span class="tag t-amber">HIGH</span></td><td>alert only</td></tr>
+    <tr><td><code>budget_overrun</code></td><td>budget notification with actual or forecast ≥ 100%</td><td><span class="tag t-amber">HIGH</span></td><td>stop every running VM labelled <code>env=sandbox</code>; below 100% record the threshold</td></tr>
+  </table></div>
+</div></section>
+
+<section id="drills"><div class="wrap">
+  <h2>Drills</h2>
+  <div class="tbl"><table>
+    <tr><th>Drill</th><th>Command</th><th>Expected</th></tr>
+    <tr><td>Prevent</td><td><code>drills/preventive.sh</code></td><td>a service-account key refused; <code>allUsers</code> on a fresh bucket refused by public access prevention; a VM without <code>cost-center</code> refused by the custom constraint, the same VM with the label created</td></tr>
+    <tr><td>Open firewall</td><td><code>drills/firewall.sh</code></td><td><code>tcp:22</code> from <code>0.0.0.0/0</code> created → disabled by the guardian; wall-clock seconds; finding row with <code>latency_s</code></td></tr>
+    <tr><td>Rogue grant</td><td><code>drills/rogue-grant.sh</code></td><td><code>roles/editor</code> granted to an outside account → revoked; seconds; finding</td></tr>
+    <tr><td>Waste + janitor</td><td><code>drills/waste.sh</code></td><td>planted unattached disk, idle IP, stopped VM, unlabelled VM → scan 1 prices them; scan 2 with <code>JANITOR=1</code> deletes only the expired sandbox items</td></tr>
+    <tr><td>Budget</td><td><code>drills/budget.sh</code></td><td>a 102% notification in Cloud Billing's JSON (attribute <code>simulated=true</code>) → the running sandbox VM is stopped; finding</td></tr>
+  </table></div>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <h2>Results from the recorded run</h2>
+  <div class="kpis">
+    <div class="kpi"><b>KPI_FW</b><span>open firewall → disabled (change → fix, from the feed window)</span></div>
+    <div class="kpi"><b>KPI_IAM</b><span>rogue editor grant → revoked</span></div>
+    <div class="kpi"><b>KPI_WASTE</b><span>estimated waste found by the scan, USD/month</span></div>
+    <div class="kpi"><b>KPI_BUDGET</b><span>budget notification → sandbox VM stopping</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Measurement</th><th>Value</th><th>Notes</th></tr>
+    <tr><td>Prevented at the API</td><td>ROW_PREVENT</td><td>no detector involved; the constraint is named in the error</td></tr>
+    <tr><td>Open firewall</td><td>ROW_FW</td><td><code>latency_s</code> counts from the feed's change window; the drill's wall-clock includes the create call and the polling</td></tr>
+    <tr><td>Rogue grant</td><td>ROW_IAM</td><td>IAM-policy feed → guardian → <code>setIamPolicy</code> without the member</td></tr>
+    <tr><td>Waste scan + janitor</td><td>ROW_WASTE</td><td>prices are us-central1 list prices from <code>finops/prices.py</code></td></tr>
+    <tr><td>Budget</td><td>ROW_BUDGET</td><td>the message is simulated and says so; the response path is the real one</td></tr>
+  </table></div>
+</div></section>
+
+<section id="deploy"><div class="wrap">
+  <h2>Deploy it yourself</h2>
+  <p class="sub">~8 minutes, about nothing per hour while idle, one script to remove it including the org-level constraint. Full detail and the gotchas in <a href="https://github.com/bhavishyajain545/gcp-security-finops-sre/blob/main/REBUILD.md">REBUILD.md</a>.</p>
+  <pre><code>git clone https://github.com/bhavishyajain545/gcp-security-finops-sre &amp;&amp; cd gcp-security-finops-sre
+$EDITOR terraform/terraform.tfvars      # project_id, org_id, billing_account, github_repo, alert_email
+./deploy.sh                             # terraform → images → terraform → smoke
+drills/preventive.sh ; drills/firewall.sh ; drills/rogue-grant.sh
+drills/waste.sh ; drills/budget.sh ; drills/cleanup.sh
+./teardown.sh                           # leftovers → destroy → audit</code></pre>
+</div></section>
+
+<section id="lessons"><div class="wrap">
+  <h2>What I learned building it</h2>
+  <div class="grid">
+    <div class="card"><b>Check what the org already prevents</b><p>The organisation enforced public access prevention everywhere, so the planned "public bucket → auto-fix" became a prevention drill: the binding is refused at the API. The rule stays, unit-tested, for places where that constraint cannot be enforced; the loop is shown on firewalls and IAM instead.</p></div>
+    <div class="card"><b>Prevent is cheaper than respond</b><p>Every refused change is a finding that never existed, with zero latency. The detect → respond loop is for what policy cannot express (an outsider is still a valid principal) and for the time between a new rule and its enforcement.</p></div>
+    <div class="card"><b>Measure the control like a service</b><p>Detect-to-fix seconds is written on every remediated finding and charted. A control whose response time is unknown is a hope, not a control.</p></div>
+    <div class="card"><b>Humans keep the ambiguous cases</b><p>A foreign service account holding owner might be a legitimate deployment identity. The guardian alerts instead of revoking; the distinction is explicit in the rules, not in someone's head at 3 a.m.</p></div>
+    <div class="card"><b>Make the janitor boring</b><p>It deletes only <code>env=sandbox</code> resources with an expired <code>ttl</code> label and reports everything else. Deleting on heuristics ("looks unused") is how FinOps tooling loses trust.</p></div>
+    <div class="card"><b>Small CLI traps</b><p><code>--update-env-vars K=a,b,c</code> splits on the commas (use <code>^|^</code>); Asset and Org Policy APIs want a quota project; a custom constraint lives at the org while the enforcing policy lives on the project.</p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  Bhavishya Jain · <a href="https://github.com/bhavishyajain545/gcp-security-finops-sre">github.com/bhavishyajain545/gcp-security-finops-sre</a> · Part of a Google Cloud portfolio: <a href="https://bhavishyajain545.github.io/gcp-gemini-rag-agent/">Gemini RAG agent</a> · <a href="https://bhavishyajain545.github.io/gcp-gke-platform/">GKE GitOps platform</a> · <a href="https://bhavishyajain545.github.io/gcp-data-ai-pipeline/">Data + AI pipeline</a> · <a href="https://bhavishyajain545.github.io/gcp-llm-gateway-sre/">LLM gateway SRE</a> · <a href="https://bhavishyajain545.github.io/gcp-progressive-delivery-sre/">Progressive delivery</a> · <a href="https://bhavishyajain545.github.io/gcp-multiregion-dr-sre/">Multi-region DR</a> · <a href="https://bhavishyajain545.github.io/gcp-vertex-mlops-sre/">Vertex AI MLOps</a> · <a href="https://portfolio.futurnex.io">portfolio.futurnex.io</a>
+</div></footer>
+</body>
+</html>

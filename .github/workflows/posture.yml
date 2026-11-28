@@ -1,0 +1,49 @@
+# Every push and every morning: the rule set is unit-tested and the live posture is verified, keylessly, read-only.
+# A drifted posture (a policy switched off, a feed deleted, the guardian down) fails the workflow.
+name: posture
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: bj-sec-finops
+  REGION: us-central1
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pytest && python -m pytest -q guardian
+
+  verify:
+    needs: rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q google-auth requests
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: sa-github-ci@bj-sec-finops.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Verify the live posture
+        run: |
+          URL="$(gcloud run services describe guardian --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+          TOKEN="$(gcloud auth print-identity-token --audiences="$URL" --impersonate-service-account=sa-github-ci@${PROJECT_ID}.iam.gserviceaccount.com --include-email 2>/dev/null || gcloud auth print-identity-token --audiences="$URL")"
+          python posture/check.py --project "$PROJECT_ID" --guardian-url "$URL" --id-token "$TOKEN"

@@ -1,0 +1,5 @@
+project_id      = "bj-sec-finops"
+org_id          = "630912832617"
+billing_account = "011FD3-D491AD-AD51A3"
+github_repo     = "bhavishyajain545/gcp-security-finops-sre"
+alert_email     = "jainbhavishya43@gmail.com"
