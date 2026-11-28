@@ -186,6 +186,7 @@ drills/waste.sh ; drills/budget.sh ; drills/cleanup.sh
     <div class="card"><b>Measure the control like a service</b><p>Detect-to-fix seconds is written on every remediated finding and charted. A control whose response time is unknown is a hope, not a control.</p></div>
     <div class="card"><b>Humans keep the ambiguous cases</b><p>A foreign service account holding owner might be a legitimate deployment identity. The guardian alerts instead of revoking; the distinction is explicit in the rules, not in someone's head at 3 a.m.</p></div>
     <div class="card"><b>Make the janitor boring</b><p>It deletes only <code>env=sandbox</code> resources with an expired <code>ttl</code> label and reports everything else. Deleting on heuristics ("looks unused") is how FinOps tooling loses trust.</p></div>
+    <div class="card"><b>The verifier earned its keep on day one</b><p>Its first green-path run reported the guardian's health route as 404: a plain <code>terraform apply</code> for an IAM change had rolled the service back to the default <code>v1</code> image, because the tag only lived in a <code>-var</code>. The tag now lives in tfvars. A read-only check that fails the build is cheap insurance against your own tooling.</p></div>
     <div class="card"><b>Small CLI traps</b><p><code>--update-env-vars K=a,b,c</code> splits on the commas (use <code>^|^</code>); Asset and Org Policy APIs want a quota project; a custom constraint lives at the org while the enforcing policy lives on the project.</p></div>
   </div>
 </div></section>

@@ -92,6 +92,19 @@ Rebuilding later: `./reimport.sh` first (the WIF pool/provider survive soft-dele
   resources, so `terraform destroy` removes the constraint from the org as well.
 - Pub/Sub push to Cloud Run: the service keeps `ingress = all` (the push comes from Google's edge, not from your VPC)
   and is protected by IAM: only `sa-pubsub-push` holds `run.invoker`, and the subscription sends its OIDC token.
+- **The posture check caught a real regression on its first green-path run.** `deploy.sh images TAG` used to pass the
+  image tag only as `-var`; the next plain `terraform apply` (an IAM change) rolled the guardian and the job back to the
+  default `v1` image, and CI reported the guardian's `/health` as 404. The tag now lives in `terraform.tfvars`.
+- Google's front end answers `/healthz` on a Cloud Run URL with its own 404 before the request reaches the container;
+  the health route is `/health`.
+- `roles/cloudasset.viewer` does not include `cloudasset.feeds.list`; the CI verifier gets a two-permission custom role.
+  Calls that name the project as quota project (`x-goog-user-project`) also need `serviceusage.services.use`, which
+  `roles/viewer` lacks.
+- A federated (WIF) identity cannot mint an audience-bound ID token through `gcloud auth print-identity-token`; a second
+  `google-github-actions/auth` step with `token_format: id_token` does it.
+- The asset feed fires while the offending create operation is still running: the first firewall patch returned
+  "resource is not ready". Remediations retry transient errors for ~30 s. The feed also delivers a second, stale
+  snapshot of an IAM change a second later; the guardian records that as `already_compliant`, not as a second fix.
 - A budget notification arrives about hourly and only when a threshold is crossed; the budget drill publishes a
   message in Cloud Billing's exact JSON shape with an attribute `simulated=true`, so the response path is real and the
   record says what it was.
